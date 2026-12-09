@@ -1,0 +1,23 @@
+# AGENTS.md
+
+## Resumen
+
+- Juego Asteroids estático: `index.html` + `game.js` en un único archivo. Sin npm, bundler, dependencias ni tests.
+- No hay build/lint/typecheck. Verificar abriendo `index.html` en el navegador o con `npx serve .`.
+- `game.js` se carga como script clásico (no módulo): todo vive en el scope global bajo `'use strict'`.
+
+## Arquitectura y convenciones
+
+- `game.js` está organizado por secciones comentadas (`── Input ──`, `── Utils ──`, entidades, estado, update, draw, loop). Respetar esa estructura al añadir código.
+- El loop usa `requestAnimationFrame`; `dt` va en segundos y se limita a `0.05` s. Toda la física está en px/s y px/s².
+- Estados del juego: `'playing' | 'dead' | 'gameover'`. `initGame()` reinicia la partida completa.
+- Input con `e.code` (`Space`, `ArrowUp`, `ArrowLeft`...): usar `keys[...]` para teclas mantenidas y `pressed(code)` para acciones de un solo disparo (su lectura consume el evento).
+- El espacio es toroidal: toda entidad que se mueve debe envolverse con `wrap(v, W|H)`. Las partículas no se envuelven a propósito.
+- Los asteroides usan tamaños 1–3, indexados en `RADII`, `SPEEDS` y `POINTS` (el índice 0 no se usa). Al añadir un tamaño hay que actualizar los tres arrays; `split()` crea dos fragmentos del tamaño inferior.
+- El canvas mide 800×600 en `index.html`; `W` y `H` están duplicados en `game.js`. Si cambia el tamaño, actualizar ambos.
+- Textos de HUD y overlays en español (`NIVEL`, `PUNTAJE`); mantener el idioma.
+
+## Gotchas
+
+- El README menciona power-ups y la "estrella fugaz", pero no están implementados en `game.js`. La fuente de verdad es el código.
+- Sin tests automatizados ni verificación headless: cualquier cambio de jugabilidad se prueba manualmente en el navegador.
