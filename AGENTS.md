@@ -19,5 +19,6 @@
 
 ## Gotchas
 
-- El README menciona power-ups y la "estrella fugaz", pero no están implementados en `game.js`. La fuente de verdad es el código.
+- Las estrellas fugaces (`stars`, clase `ShootingStar`) usan las constantes `STAR_*` (tier 1–2) y no cuentan para completar el nivel.
+- `MAX_LIVES = 6` limita las vidas totales acumulables con el power-up `'life'`.
 - Sin tests automatizados ni verificación headless: cualquier cambio de jugabilidad se prueba manualmente en el navegador.

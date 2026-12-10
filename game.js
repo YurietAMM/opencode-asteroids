@@ -118,6 +118,89 @@ class Asteroid {
   }
 }
 
+// ── Estrella Fugaz ────────────────────────────────────────────────────────────
+// Asteroide especial: rápido, con estela de fuego y vida limitada.
+// tier 2 = grande (se parte en dos), tier 1 = pequeña (suelta un bonus).
+const STAR_BASE_SPEED = SPEEDS[3] * 2.5;   // 80 px/s (2.5× asteroide grande)
+const STAR_RADII      = [0, 10, 18];
+const STAR_SPEEDS     = [0, STAR_BASE_SPEED * 2, STAR_BASE_SPEED];
+const STAR_TTL        = [0, 3.5, 7];
+const STAR_FADE       = [0, 1, 1.5];
+const STAR_POINTS     = [0, 500, 250];
+
+class ShootingStar {
+  constructor(x, y, angle, tier = 2) {
+    this.x      = x;
+    this.y      = y;
+    this.tier   = tier;
+    this.radius = STAR_RADII[tier];
+    const speed = STAR_SPEEDS[tier];
+    this.vx     = Math.cos(angle) * speed;
+    this.vy     = Math.sin(angle) * speed;
+    this.ttl    = STAR_TTL[tier];
+    this.rot    = 0;
+    this.dead   = false;
+  }
+
+  update(dt) {
+    this.x    = wrap(this.x + this.vx * dt, W);
+    this.y    = wrap(this.y + this.vy * dt, H);
+    this.rot += 4 * dt;
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;   // se desvanece sin explotar
+  }
+
+  split() {
+    if (this.tier <= 1) return [];
+    const heading = Math.atan2(this.vy, this.vx);
+    return [
+      new ShootingStar(this.x, this.y, heading - rand(0.3, 0.7), 1),
+      new ShootingStar(this.x, this.y, heading + rand(0.3, 0.7), 1),
+    ];
+  }
+
+  draw() {
+    const alpha   = Math.min(1, this.ttl / STAR_FADE[this.tier]);
+    const heading = Math.atan2(this.vy, this.vx);
+    const r       = this.radius;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(this.x, this.y);
+
+    // Estela de fuego (cometa) detrás, opuesta a la velocidad
+    ctx.save();
+    ctx.rotate(heading);
+    const len  = r * rand(3.5, 5);         // parpadeo
+    const grad = ctx.createLinearGradient(0, 0, -len, 0);
+    grad.addColorStop(0,   'rgba(255,240,150,0.9)');
+    grad.addColorStop(0.4, 'rgba(255,130,0,0.6)');
+    grad.addColorStop(1,   'rgba(255,40,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.7);
+    ctx.quadraticCurveTo(-len * 0.5, -r * 0.4, -len, 0);
+    ctx.quadraticCurveTo(-len * 0.5,  r * 0.4, 0,  r * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Cuerpo: estrella de 5 puntas en amarillo
+    ctx.rotate(this.rot);
+    ctx.strokeStyle = '#ffd84a';
+    ctx.lineWidth   = 1.5;
+    ctx.lineJoin    = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a  = (i / 10) * Math.PI * 2;
+      const rr = i % 2 === 0 ? r : r * 0.45;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -205,17 +288,18 @@ class Ship {
   }
 }
 
-// ── PowerUp (velocidad) ───────────────────────────────────────────────────────
+// ── PowerUp (velocidad / vida) ────────────────────────────────────────────────
 class PowerUp {
-  constructor(x, y, vx = 0, vy = 0) {
-    this.x = x;
-    this.y = y;
-    this.vx = vx * 0.5;
-    this.vy = vy * 0.5;
+  constructor(x, y, vx = 0, vy = 0, kind = 'speed') {
+    this.x      = x;
+    this.y      = y;
+    this.vx     = vx * 0.5;
+    this.vy     = vy * 0.5;
+    this.kind   = kind;
     this.radius = 11;
-    this.ttl = 12;
-    this.rot = 0;
-    this.dead = false;
+    this.ttl    = 12;
+    this.rot    = 0;
+    this.dead   = false;
   }
 
   update(dt) {
@@ -232,7 +316,7 @@ class PowerUp {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = '#0ff';
+    ctx.strokeStyle = this.kind === 'life' ? '#3f6' : '#0ff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     ctx.beginPath();
@@ -242,6 +326,16 @@ class PowerUp {
     ctx.lineTo(-this.radius, 0);
     ctx.closePath();
     ctx.stroke();
+
+    if (this.kind === 'life') {
+      const c = this.radius * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(-c, 0);
+      ctx.lineTo(c, 0);
+      ctx.moveTo(0, -c);
+      ctx.lineTo(0, c);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -279,10 +373,22 @@ class Particle {
 }
 
 // ── Estado del juego ──────────────────────────────────────────────────────────
-let ship, bullets, asteroids, particles, powerups;
+const MAX_LIVES = 6;
+let ship, bullets, asteroids, particles, powerups, stars;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
+let starTimer;  // segundos hasta la próxima estrella fugaz
+
+function spawnShootingStar() {
+  // Entra por un borde aleatorio, apuntando hacia la zona central
+  const edge = randInt(0, 3);
+  const x = edge === 0 ? 0 : edge === 1 ? W : rand(0, W);
+  const y = edge === 2 ? 0 : edge === 3 ? H : rand(0, H);
+  const tx = rand(W * 0.25, W * 0.75);
+  const ty = rand(H * 0.25, H * 0.75);
+  stars.push(new ShootingStar(x, y, Math.atan2(ty - y, tx - x), 2));
+}
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -302,10 +408,12 @@ function initGame() {
   asteroids = [];
   particles = [];
   powerups  = [];
-  score  = 0;
-  lives  = 3;
-  level  = 1;
-  state  = 'playing';
+  stars     = [];
+  score     = 0;
+  lives     = 3;
+  level     = 1;
+  state     = 'playing';
+  starTimer = rand(15, 25);
   spawnAsteroids(4);
 }
 
@@ -314,6 +422,8 @@ function nextLevel() {
   bullets   = [];
   particles = [];
   powerups  = [];
+  stars     = [];
+  starTimer = rand(15, 25);
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -348,8 +458,17 @@ function update(dt) {
     particles.forEach(p => p.update(dt));
     particles = particles.filter(p => !p.dead);
     asteroids.forEach(a => a.update(dt));
+    stars.forEach(s => s.update(dt));
+    stars = stars.filter(s => !s.dead);
     if (deadTimer <= 0) { state = 'playing'; ship.reset(); }
     return;
+  }
+
+  // Aparición periódica de la estrella fugaz
+  starTimer -= dt;
+  if (starTimer <= 0) {
+    if (!stars.some(s => s.tier === 2)) spawnShootingStar();
+    starTimer = rand(15, 25);
   }
 
   // Disparar
@@ -361,12 +480,14 @@ function update(dt) {
   ship.update(dt);
   bullets.forEach(b => b.update(dt));
   asteroids.forEach(a => a.update(dt));
+  stars.forEach(s => s.update(dt));
   particles.forEach(p => p.update(dt));
   powerups.forEach(p => p.update(dt));
 
   powerups  = powerups.filter(p => !p.dead);
   bullets   = bullets.filter(b => !b.dead);
   particles = particles.filter(p => !p.dead);
+  stars     = stars.filter(s => !s.dead);
 
   // Bala vs asteroide
   const newAsteroids = [];
@@ -383,23 +504,51 @@ function update(dt) {
     }
   }
   asteroids = asteroids.filter(a => !a.dead).concat(newAsteroids);
-  bullets   = bullets.filter(b => !b.dead);
+
+  // Bala vs estrella fugaz
+  const newStars = [];
+  for (const b of bullets) {
+    for (const s of stars) {
+      if (!s.dead && !b.dead && dist(b, s) < s.radius) {
+        b.dead = true;
+        s.dead = true;
+        score += STAR_POINTS[s.tier];
+        explode(s.x, s.y, 10);
+        newStars.push(...s.split());
+        if (s.tier === 1) {
+          const kind = lives < MAX_LIVES && Math.random() < 0.5 ? 'life' : 'speed';
+          powerups.push(new PowerUp(s.x, s.y, 0, 0, kind));
+        }
+      }
+    }
+  }
+  stars   = stars.filter(s => !s.dead).concat(newStars);
+  bullets = bullets.filter(b => !b.dead);
 
   // Nave vs power-up
   for (const p of powerups) {
     if (dist(ship, p) < ship.radius + p.radius) {
-      ship.speedBoost = 8;
+      if (p.kind === 'life') lives = Math.min(lives + 1, MAX_LIVES);
+      else ship.speedBoost = 8;
       p.dead = true;
     }
   }
   powerups = powerups.filter(p => !p.dead);
 
-  // Nave vs asteroide
+  // Nave vs asteroide / estrella fugaz
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
         killShip();
         break;
+      }
+    }
+    if (!ship.dead) {
+      for (const s of stars) {
+        if (dist(ship, s) < ship.radius + s.radius * 0.85) {
+          killShip();
+          break;
+        }
       }
     }
   }
@@ -457,6 +606,7 @@ function draw() {
 
   particles.forEach(p => p.draw());
   asteroids.forEach(a => a.draw());
+  stars.forEach(s => s.draw());
   bullets.forEach(b => b.draw());
   powerups.forEach(p => p.draw());
   ship.draw();

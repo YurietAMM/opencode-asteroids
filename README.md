@@ -32,14 +32,17 @@ Luego visita `http://localhost:3000`.
 
 ## Puntuación
 
-| Asteroide | Puntos |
-| --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Asteroide              | Puntos |
+| ---------------------- | ------ |
+| Grande                 | 20     |
+| Mediano                | 50     |
+| Pequeño                | 100    |
+| Estrella fugaz grande  | 250    |
+| Estrella fugaz pequeña | 500    |
 
 ## Características
 
-- 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
+- 3 vidas iniciales (hasta 6 con bonus de vida extra) e invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
-- Partículas de explosión al destruir asteroides
+- Estrella fugaz periódica con estela de fuego: desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad o vida extra
+- Partículas de explosión al destruir asteroides y estrellas fugaces
