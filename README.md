@@ -29,6 +29,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `C`       | Cambiar skin de la nave |
 
 ## Puntuación
 
@@ -46,3 +47,4 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Estrella fugaz periódica (roca amarilla con estela de píxeles): desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad (doble ʌ cian) o vida extra (corazón pixel rojo)
 - Partículas de explosión al destruir asteroides y estrellas fugaces
+- 4 skins seleccionables para la nave (`Clásica`, `Interceptor`, `Fantasma` y `Halcón`) con la tecla `C`, guardadas en `localStorage`
