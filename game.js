@@ -225,6 +225,128 @@ class ShootingStar {
   }
 }
 
+// ── Skins ─────────────────────────────────────────────────────────────────────
+const SKIN_STORAGE_KEY = 'asteroids_ship_skin';
+
+const SHIP_SKINS = [
+  {
+    name: 'Clásica',
+    stroke: '#fff',
+    nose: 21,
+    flameX: -8,
+    drawHull(c) {
+      c.beginPath();
+      c.moveTo( 20,  0);
+      c.lineTo(-12, -9);
+      c.lineTo( -7,  0);
+      c.lineTo(-12,  9);
+      c.closePath();
+      c.stroke();
+    },
+  },
+  {
+    name: 'Interceptor',
+    stroke: '#4ef',
+    nose: 22,
+    flameX: -12,
+    drawHull(c) {
+      c.beginPath();
+      c.moveTo( 21,   0);
+      c.lineTo(  2,  -5);
+      c.lineTo(-13, -11);
+      c.lineTo( -9,  -3);
+      c.lineTo(-12,   0);
+      c.lineTo( -9,   3);
+      c.lineTo(-13,  11);
+      c.lineTo(  2,   5);
+      c.closePath();
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo( 8, 0);
+      c.lineTo(-4, 0);
+      c.stroke();
+    },
+  },
+  {
+    name: 'Fantasma',
+    stroke: '#c9f',
+    nose: 21,
+    flameX: -6,
+    drawHull(c) {
+      c.beginPath();
+      c.moveTo( 20,   0);
+      c.lineTo( -3, -11);
+      c.lineTo(-13,  -7);
+      c.lineTo( -5,   0);
+      c.lineTo(-13,   7);
+      c.lineTo( -3,  11);
+      c.closePath();
+      c.stroke();
+    },
+  },
+  {
+    name: 'Halcón',
+    stroke: '#fc4',
+    nose: 20,
+    flameX: -10,
+    drawHull(c) {
+      c.beginPath();
+      c.moveTo( 19,  -3);
+      c.lineTo(  6,  -4);
+      c.lineTo( -6, -11);
+      c.lineTo(-13,  -8);
+      c.lineTo( -9,   0);
+      c.lineTo(-13,   8);
+      c.lineTo( -6,  11);
+      c.lineTo(  6,   4);
+      c.lineTo( 19,   3);
+      c.lineTo( 12,   0);
+      c.closePath();
+      c.stroke();
+    },
+  },
+];
+
+function loadSkinIndex() {
+  try {
+    const saved = parseInt(localStorage.getItem(SKIN_STORAGE_KEY), 10);
+    return Number.isInteger(saved) && saved >= 0 && saved < SHIP_SKINS.length ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveSkinIndex(index) {
+  try {
+    localStorage.setItem(SKIN_STORAGE_KEY, String(index));
+  } catch {
+    // Ignorar errores de almacenamiento (p. ej. modo privado)
+  }
+}
+
+function drawShipSkin(skin, { scale = 1, stroke = skin.stroke, lineWidth = 1.5, thrusting = false } = {}) {
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth   = lineWidth / scale;
+  ctx.lineJoin    = 'round';
+
+  skin.drawHull(ctx);
+
+  // Llama del propulsor
+  if (thrusting && Math.random() > 0.35) {
+    ctx.beginPath();
+    ctx.moveTo(skin.flameX, -4);
+    ctx.lineTo(skin.flameX - rand(6, 14), 0);
+    ctx.lineTo(skin.flameX,  4);
+    ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -271,9 +393,9 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = this.speedBoost > 0 ? 0.05 : 0.2;
-    const NOSE = 21;
-    const ox = this.x + Math.cos(this.angle) * NOSE;
-    const oy = this.y + Math.sin(this.angle) * NOSE;
+    const nose = SHIP_SKINS[skinIndex].nose;
+    const ox = this.x + Math.cos(this.angle) * nose;
+    const oy = this.y + Math.sin(this.angle) * nose;
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -282,32 +404,15 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
+    const skin = SHIP_SKINS[skinIndex];
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = this.speedBoost > 0 ? '#0ff' : '#fff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
-
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
-
-    // Llama del propulsor
-    if (this.thrusting && Math.random() > 0.35) {
-      ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
-      ctx.stroke();
-    }
-
+    drawShipSkin(skin, {
+      stroke: this.speedBoost > 0 ? '#0ff' : skin.stroke,
+      lineWidth: 1.5,
+      thrusting: this.thrusting,
+    });
     ctx.restore();
   }
 }
@@ -416,6 +521,12 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let starTimer;  // segundos hasta la próxima estrella fugaz
+let skinIndex = loadSkinIndex();
+
+function cycleSkin() {
+  skinIndex = (skinIndex + 1) % SHIP_SKINS.length;
+  saveSkinIndex(skinIndex);
+}
 
 function spawnShootingStar() {
   // Entra por un borde aleatorio, apuntando hacia la zona central
@@ -483,6 +594,8 @@ function killShip() {
 
 // ── Update ────────────────────────────────────────────────────────────────────
 function update(dt) {
+  if (pressed('KeyC')) cycleSkin();
+
   if (state === 'gameover') {
     if (pressed('Space')) initGame();
     particles.forEach(p => p.update(dt));
@@ -596,19 +709,11 @@ function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 function drawLifeIcon(x, y) {
+  const skin = SHIP_SKINS[skinIndex];
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth   = 1.2;
-  ctx.lineJoin    = 'round';
-  ctx.beginPath();
-  ctx.moveTo( 9,  0);
-  ctx.lineTo(-6, -5);
-  ctx.lineTo(-3,  0);
-  ctx.lineTo(-6,  5);
-  ctx.closePath();
-  ctx.stroke();
+  drawShipSkin(skin, { scale: 0.45, stroke: skin.stroke, lineWidth: 1.2 });
   ctx.restore();
 }
 
@@ -625,6 +730,11 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
+  const skin = SHIP_SKINS[skinIndex];
+  ctx.textAlign = 'left';
+  ctx.font = '13px monospace';
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fillText(`NAVE: ${skin.name.toUpperCase()}  [C]`, 14, H - 14);
 }
 
 function drawOverlay(title, sub) {
