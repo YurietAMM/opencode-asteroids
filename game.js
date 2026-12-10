@@ -226,6 +226,10 @@ class ShootingStar {
 }
 
 // ── Ship ──────────────────────────────────────────────────────────────────────
+const SHIELD_DURATION = 8;    // segundos de duración del escudo
+const SHIELD_MAX_HITS = 3;    // impactos máximos que absorbe
+const SHIELD_RADIUS   = 24;   // radio del anillo del escudo
+
 class Ship {
   constructor() { this.reset(); }
 
@@ -241,6 +245,22 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+    this.shieldTimer   = 0;
+    this.shieldHits    = 0;
+  }
+
+  get hasShield() {
+    return this.shieldTimer > 0 && this.shieldHits > 0;
+  }
+
+  activateShield() {
+    this.shieldTimer = SHIELD_DURATION;
+    this.shieldHits  = SHIELD_MAX_HITS;
+  }
+
+  consumeShieldHit() {
+    if (this.shieldHits > 0) this.shieldHits--;
+    if (this.shieldHits <= 0) this.shieldTimer = 0;
   }
 
   update(dt) {
@@ -248,6 +268,13 @@ class Ship {
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.shieldTimer   > 0) {
+      this.shieldTimer -= dt;
+      if (this.shieldTimer <= 0) {
+        this.shieldTimer = 0;
+        this.shieldHits  = 0;
+      }
+    }
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260 * (this.speedBoost > 0 ? 2.5 : 1);  // px/s²
@@ -309,10 +336,28 @@ class Ship {
     }
 
     ctx.restore();
+
+    // Anillo brillante del escudo alrededor de la nave
+    if (this.hasShield) {
+      const blink = this.shieldTimer < 2 && Math.floor(this.shieldTimer * 8) % 2 === 0;
+      if (!blink) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.strokeStyle = '#3cf';
+        ctx.lineWidth   = 1.5 + this.shieldHits * 0.5;
+        ctx.shadowColor = '#3cf';
+        ctx.shadowBlur  = 12;
+        ctx.globalAlpha = 0.55 + 0.15 * this.shieldHits;
+        ctx.beginPath();
+        ctx.arc(0, 0, SHIELD_RADIUS, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 }
 
-// ── PowerUp (velocidad / vida) ────────────────────────────────────────────────
+// ── PowerUp (velocidad / vida / escudo) ───────────────────────────────────────
 // Corazón pixel-art del bonus de vida (1 = píxel encendido)
 const HEART_PIXELS = [
   [0, 1, 1, 0, 1, 1, 0],
@@ -359,6 +404,15 @@ class PowerUp {
         for (let c = 0; c < cols; c++)
           if (HEART_PIXELS[r][c])
             ctx.fillRect(ox + c * HEART_PIXEL, oy + r * HEART_PIXEL, HEART_PIXEL, HEART_PIXEL);
+    } else if (this.kind === 'shield') {
+      // Anillo brillante azul-cian del escudo
+      ctx.strokeStyle = '#3cf';
+      ctx.lineWidth   = 2;
+      ctx.shadowColor = '#3cf';
+      ctx.shadowBlur  = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       // Dos "ʌ" cian, una encima de la otra
       ctx.strokeStyle = '#0ff';
@@ -553,7 +607,8 @@ function update(dt) {
         explode(s.x, s.y, 10);
         newStars.push(...s.split());
         if (s.tier === 1) {
-          const kind = lives < MAX_LIVES && Math.random() < 0.5 ? 'life' : 'speed';
+          const pool = lives < MAX_LIVES ? ['life', 'speed', 'shield'] : ['speed', 'shield'];
+          const kind = pool[randInt(0, pool.length - 1)];
           powerups.push(new PowerUp(s.x, s.y, 0, 0, kind));
         }
       }
@@ -566,6 +621,7 @@ function update(dt) {
   for (const p of powerups) {
     if (dist(ship, p) < ship.radius + p.radius) {
       if (p.kind === 'life') lives = Math.min(lives + 1, MAX_LIVES);
+      else if (p.kind === 'shield') ship.activateShield();
       else ship.speedBoost = 8;
       p.dead = true;
     }
@@ -574,17 +630,42 @@ function update(dt) {
 
   // Nave vs asteroide / estrella fugaz
   if (ship.invincible <= 0) {
-    for (const a of asteroids) {
-      if (dist(ship, a) < ship.radius + a.radius * 0.82) {
-        killShip();
-        break;
+    if (ship.hasShield) {
+      for (const a of asteroids) {
+        if (!a.dead && dist(ship, a) < SHIELD_RADIUS + a.radius * 0.82) {
+          a.dead = true;
+          score += POINTS[a.size];
+          explode(a.x, a.y, a.size * 5);
+          ship.consumeShieldHit();
+          if (!ship.hasShield) break;
+        }
       }
-    }
-    if (!ship.dead) {
-      for (const s of stars) {
-        if (dist(ship, s) < ship.radius + s.radius * 0.85) {
+      if (ship.hasShield) {
+        for (const s of stars) {
+          if (!s.dead && dist(ship, s) < SHIELD_RADIUS + s.radius * 0.85) {
+            s.dead = true;
+            score += STAR_POINTS[s.tier];
+            explode(s.x, s.y, 10);
+            ship.consumeShieldHit();
+            if (!ship.hasShield) break;
+          }
+        }
+      }
+      asteroids = asteroids.filter(a => !a.dead);
+      stars     = stars.filter(s => !s.dead);
+    } else {
+      for (const a of asteroids) {
+        if (dist(ship, a) < ship.radius + a.radius * 0.82) {
           killShip();
           break;
+        }
+      }
+      if (!ship.dead) {
+        for (const s of stars) {
+          if (dist(ship, s) < ship.radius + s.radius * 0.85) {
+            killShip();
+            break;
+          }
         }
       }
     }
