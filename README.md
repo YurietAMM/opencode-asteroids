@@ -48,3 +48,5 @@ Luego visita `http://localhost:3000`.
 - Estrella fugaz periódica (roca amarilla con estela de píxeles): desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad (doble ʌ cian) o vida extra (corazón pixel rojo)
 - Partículas de explosión al destruir asteroides y estrellas fugaces
 - 4 skins seleccionables para la nave (`Clásica`, `Interceptor`, `Fantasma` y `Halcón`) con la tecla `C`, guardadas en `localStorage`
+- Triple Disparo (nuevo bonus): aumenta la velocidad y la cadencia de disparo durante 5 segundos, permitiendo disparar tres balas en abanico. Aparece como un círculo decreciente dentro de la nave.
+

@@ -367,6 +367,7 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+    this.tripleShot    = 0;
     this.shieldTimer   = 0;
     this.shieldHits    = 0;
   }
@@ -388,6 +389,7 @@ class Ship {
   update(dt) {
     if (this.dead) return;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.tripleShot      > 0) this.tripleShot      -= dt;
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.shieldTimer   > 0) {
@@ -399,7 +401,7 @@ class Ship {
     }
 
     const ROT   = 3.5;   // rad/s
-    const THRUST = 260 * (this.speedBoost > 0 ? 2.5 : 1);  // px/s²
+    const THRUST = 260 * ((this.speedBoost > 0 || this.tripleShot > 0) ? 2.5 : 1);  // px/s²
     const DRAG   = 0.987;
 
     if (keys['ArrowLeft'])  this.angle -= ROT * dt;
@@ -419,10 +421,18 @@ class Ship {
 
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
-    this.shootCooldown = this.speedBoost > 0 ? 0.05 : 0.2;
+    this.shootCooldown = (this.speedBoost > 0 || this.tripleShot > 0) ? 0.05 : 0.2;
     const nose = SHIP_SKINS[skinIndex].nose;
     const ox = this.x + Math.cos(this.angle) * nose;
     const oy = this.y + Math.sin(this.angle) * nose;
+    if (this.tripleShot > 0) {
+      const spread = 11.5 * (Math.PI / 180);
+      return [
+        new Bullet(ox, oy, this.angle),
+        new Bullet(ox, oy, this.angle - spread),
+        new Bullet(ox, oy, this.angle + spread),
+      ];
+    }
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -440,6 +450,16 @@ class Ship {
       lineWidth: 1.5,
       thrusting: this.thrusting,
     });
+
+    // Círculo decreciente del triple disparo
+    if (this.tripleShot > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, this.tripleShot * 3, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ff0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
     ctx.restore();
 
     // Anillo brillante del escudo alrededor de la nave
@@ -518,6 +538,22 @@ class PowerUp {
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (this.kind === 'triple') {
+      // Triángulo amarillo con tres puntos
+      ctx.strokeStyle = '#ff0';
+      ctx.lineWidth   = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(-6, 4);
+      ctx.lineTo(6, 4);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#ff0';
+      [[-5, -5], [5, -5], [0, 5]].forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
     } else {
       // Dos "ʌ" cian, una encima de la otra
       ctx.strokeStyle = '#0ff';
@@ -532,6 +568,7 @@ class PowerUp {
         ctx.stroke();
       }
     }
+
     ctx.restore();
   }
 }
@@ -703,7 +740,7 @@ function update(dt) {
         score += POINTS[a.size];
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
-        if (Math.random() < 0.1) powerups.push(new PowerUp(a.x, a.y, a.vx, a.vy));
+        if (Math.random() < 0.1) powerups.push(new PowerUp(a.x, a.y, a.vx, a.vy, 'triple'));
       }
     }
   }
@@ -720,7 +757,7 @@ function update(dt) {
         explode(s.x, s.y, 10);
         newStars.push(...s.split());
         if (s.tier === 1) {
-          const pool = lives < MAX_LIVES ? ['life', 'speed', 'shield'] : ['speed', 'shield'];
+          const pool = lives < MAX_LIVES ? ['life', 'speed', 'shield', 'triple'] : ['speed', 'shield', 'triple'];
           const kind = pool[randInt(0, pool.length - 1)];
           powerups.push(new PowerUp(s.x, s.y, 0, 0, kind));
         }
@@ -735,7 +772,8 @@ function update(dt) {
     if (dist(ship, p) < ship.radius + p.radius) {
       if (p.kind === 'life') lives = Math.min(lives + 1, MAX_LIVES);
       else if (p.kind === 'shield') ship.activateShield();
-      else ship.speedBoost = 8;
+      else if (p.kind === 'triple') ship.tripleShot = 5;
+      else if (p.kind === 'speed')  ship.speedBoost = 8;
       p.dead = true;
     }
   }
