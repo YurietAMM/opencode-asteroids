@@ -44,5 +44,5 @@ Luego visita `http://localhost:3000`.
 
 - 3 vidas iniciales (hasta 6 con bonus de vida extra) e invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
-- Estrella fugaz periódica con estela de fuego: desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad o vida extra
+- Estrella fugaz periódica (roca amarilla con estela de píxeles): desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad (doble ʌ cian) o vida extra (corazón pixel rojo)
 - Partículas de explosión al destruir asteroides y estrellas fugaces

@@ -62,6 +62,18 @@ const RADII  = [0, 16, 30, 50];   // por tamaño 1, 2, 3
 const SPEEDS = [0, 85, 55, 32];   // velocidad base por tamaño
 const POINTS = [0, 100, 50, 20];  // puntos por tamaño
 
+// Polígono irregular de roca (compartido por Asteroid y ShootingStar)
+function makeRockVerts(radius) {
+  const n = randInt(8, 13);
+  const verts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = radius * rand(0.6, 1.0);
+    verts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return verts;
+}
+
 class Asteroid {
   constructor(x, y, size = 3) {
     this.x    = x;
@@ -76,15 +88,7 @@ class Asteroid {
     this.vy = Math.sin(angle) * speed;
     this.rotSpeed = rand(-1.2, 1.2);
     this.rot = rand(0, Math.PI * 2);
-
-    // Polígono irregular
-    const n = randInt(8, 13);
-    this.verts = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const r = this.radius * rand(0.6, 1.0);
-      this.verts.push([Math.cos(a) * r, Math.sin(a) * r]);
-    }
+    this.verts = makeRockVerts(this.radius);
   }
 
   update(dt) {
@@ -119,7 +123,7 @@ class Asteroid {
 }
 
 // ── Estrella Fugaz ────────────────────────────────────────────────────────────
-// Asteroide especial: rápido, con estela de fuego y vida limitada.
+// Asteroide especial: roca amarilla rápida, con estela de píxeles y vida limitada.
 // tier 2 = grande (se parte en dos), tier 1 = pequeña (suelta un bonus).
 const STAR_BASE_SPEED = SPEEDS[3] * 2.5;   // 80 px/s (2.5× asteroide grande)
 const STAR_RADII      = [0, 10, 18];
@@ -127,6 +131,9 @@ const STAR_SPEEDS     = [0, STAR_BASE_SPEED * 2, STAR_BASE_SPEED];
 const STAR_TTL        = [0, 3.5, 7];
 const STAR_FADE       = [0, 1, 1.5];
 const STAR_POINTS     = [0, 500, 250];
+const STAR_TRAIL_RATE = [0, 70, 55];   // píxeles de estela emitidos por segundo
+const STAR_TRAIL_LIFE = 0.45;          // s que dura cada píxel de la estela
+const STAR_PIXEL      = 3;             // tamaño (y rejilla) de cada píxel
 
 class ShootingStar {
   constructor(x, y, angle, tier = 2) {
@@ -138,16 +145,44 @@ class ShootingStar {
     this.vx     = Math.cos(angle) * speed;
     this.vy     = Math.sin(angle) * speed;
     this.ttl    = STAR_TTL[tier];
-    this.rot    = 0;
+    this.rotSpeed = rand(-2, 2);
+    this.rot    = rand(0, Math.PI * 2);
+    this.verts  = makeRockVerts(this.radius);
+    this.trail  = [];       // píxeles de la estela: { x, y, vx, vy, life }
+    this.emitAcc = 0;
     this.dead   = false;
   }
 
   update(dt) {
     this.x    = wrap(this.x + this.vx * dt, W);
     this.y    = wrap(this.y + this.vy * dt, H);
-    this.rot += 4 * dt;
+    this.rot += this.rotSpeed * dt;
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;   // se desvanece sin explotar
+
+    // Emitir píxeles detrás de la roca, opuestos a la dirección de avance
+    const heading = Math.atan2(this.vy, this.vx);
+    const bx = -Math.cos(heading), by = -Math.sin(heading);   // hacia atrás
+    this.emitAcc += STAR_TRAIL_RATE[this.tier] * dt;
+    while (this.emitAcc >= 1) {
+      this.emitAcc -= 1;
+      const side = rand(-0.6, 0.6) * this.radius;
+      this.trail.push({
+        x: this.x + bx * this.radius * 0.7 - by * side,
+        y: this.y + by * this.radius * 0.7 + bx * side,
+        vx: bx * rand(10, 35) + rand(-8, 8),
+        vy: by * rand(10, 35) + rand(-8, 8),
+        life: STAR_TRAIL_LIFE * rand(0.6, 1),
+      });
+    }
+
+    // Los píxeles no se envuelven: se quedan atrás y se apagan solos
+    for (const p of this.trail) {
+      p.x    += p.vx * dt;
+      p.y    += p.vy * dt;
+      p.life -= dt;
+    }
+    this.trail = this.trail.filter(p => p.life > 0);
   }
 
   split() {
@@ -160,41 +195,30 @@ class ShootingStar {
   }
 
   draw() {
-    const alpha   = Math.min(1, this.ttl / STAR_FADE[this.tier]);
-    const heading = Math.atan2(this.vy, this.vx);
-    const r       = this.radius;
+    const alpha = Math.min(1, this.ttl / STAR_FADE[this.tier]);
     ctx.save();
+
+    // Estela de píxeles: alineados a una rejilla, de amarillo claro a naranja
+    for (const p of this.trail) {
+      const f = p.life / STAR_TRAIL_LIFE;
+      ctx.globalAlpha = alpha * Math.min(1, f * 1.4);
+      ctx.fillStyle   = f > 0.66 ? '#fff6a0' : f > 0.33 ? '#ffd84a' : '#ff8a00';
+      const px = Math.round(p.x / STAR_PIXEL) * STAR_PIXEL;
+      const py = Math.round(p.y / STAR_PIXEL) * STAR_PIXEL;
+      ctx.fillRect(px, py, STAR_PIXEL, STAR_PIXEL);
+    }
+
+    // Cuerpo: misma roca irregular que los asteroides, en amarillo
     ctx.globalAlpha = alpha;
     ctx.translate(this.x, this.y);
-
-    // Estela de fuego (cometa) detrás, opuesta a la velocidad
-    ctx.save();
-    ctx.rotate(heading);
-    const len  = r * rand(3.5, 5);         // parpadeo
-    const grad = ctx.createLinearGradient(0, 0, -len, 0);
-    grad.addColorStop(0,   'rgba(255,240,150,0.9)');
-    grad.addColorStop(0.4, 'rgba(255,130,0,0.6)');
-    grad.addColorStop(1,   'rgba(255,40,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.7);
-    ctx.quadraticCurveTo(-len * 0.5, -r * 0.4, -len, 0);
-    ctx.quadraticCurveTo(-len * 0.5,  r * 0.4, 0,  r * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Cuerpo: estrella de 5 puntas en amarillo
     ctx.rotate(this.rot);
     ctx.strokeStyle = '#ffd84a';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a  = (i / 10) * Math.PI * 2;
-      const rr = i % 2 === 0 ? r : r * 0.45;
-      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
+    ctx.moveTo(this.verts[0][0], this.verts[0][1]);
+    for (let i = 1; i < this.verts.length; i++)
+      ctx.lineTo(this.verts[i][0], this.verts[i][1]);
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
@@ -289,6 +313,17 @@ class Ship {
 }
 
 // ── PowerUp (velocidad / vida) ────────────────────────────────────────────────
+// Corazón pixel-art del bonus de vida (1 = píxel encendido)
+const HEART_PIXELS = [
+  [0, 1, 1, 0, 1, 1, 0],
+  [1, 1, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 1, 1, 1],
+  [0, 1, 1, 1, 1, 1, 0],
+  [0, 0, 1, 1, 1, 0, 0],
+  [0, 0, 0, 1, 0, 0, 0],
+];
+const HEART_PIXEL = 3;   // px por celda → corazón de 21×18 px
+
 class PowerUp {
   constructor(x, y, vx = 0, vy = 0, kind = 'speed') {
     this.x      = x;
@@ -298,14 +333,12 @@ class PowerUp {
     this.kind   = kind;
     this.radius = 11;
     this.ttl    = 12;
-    this.rot    = 0;
     this.dead   = false;
   }
 
   update(dt) {
     this.x = wrap(this.x + this.vx * dt, W);
     this.y = wrap(this.y + this.vy * dt, H);
-    this.rot += 2 * dt;
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
@@ -314,27 +347,31 @@ class PowerUp {
     // Parpadea durante los últimos 3 s
     if (this.ttl < 3 && Math.floor(this.ttl * 6) % 2 === 0) return;
     ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.rot);
-    ctx.strokeStyle = this.kind === 'life' ? '#3f6' : '#0ff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, -this.radius);
-    ctx.lineTo(this.radius, 0);
-    ctx.lineTo(0, this.radius);
-    ctx.lineTo(-this.radius, 0);
-    ctx.closePath();
-    ctx.stroke();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
 
     if (this.kind === 'life') {
-      const c = this.radius * 0.45;
-      ctx.beginPath();
-      ctx.moveTo(-c, 0);
-      ctx.lineTo(c, 0);
-      ctx.moveTo(0, -c);
-      ctx.lineTo(0, c);
-      ctx.stroke();
+      // Corazón pixel rojo, centrado
+      const cols = HEART_PIXELS[0].length, rows = HEART_PIXELS.length;
+      const ox = -(cols * HEART_PIXEL) / 2;
+      const oy = -(rows * HEART_PIXEL) / 2;
+      ctx.fillStyle = '#f22';
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++)
+          if (HEART_PIXELS[r][c])
+            ctx.fillRect(ox + c * HEART_PIXEL, oy + r * HEART_PIXEL, HEART_PIXEL, HEART_PIXEL);
+    } else {
+      // Dos "ʌ" cian, una encima de la otra
+      ctx.strokeStyle = '#0ff';
+      ctx.lineWidth   = 2;
+      ctx.lineJoin    = 'miter';
+      ctx.lineCap     = 'square';
+      for (const dy of [-4, 4]) {
+        ctx.beginPath();
+        ctx.moveTo(-7, dy + 3);
+        ctx.lineTo( 0, dy - 4);
+        ctx.lineTo( 7, dy + 3);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
