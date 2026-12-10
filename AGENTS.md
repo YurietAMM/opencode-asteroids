@@ -22,4 +22,6 @@
 
 - Las estrellas fugaces (`stars`, clase `ShootingStar`) usan las constantes `STAR_*` (tier 1–2) y no cuentan para completar el nivel.
 - `MAX_LIVES = 6` limita las vidas totales acumulables con el power-up `'life'`.
+- Los tipos de `PowerUp` son `'life' | 'speed' | 'shield' | 'triple'`. `SPEED_BOOST_TIME = 5` y `TRIPLE_SHOT_TIME = 5` (recoger otro reinicia el temporizador).
+- El escudo (`ship.shield`) es booleano: absorbe 1 impacto destruyendo el objeto (con puntos) y otorga `SHIELD_GRACE = 1` s de invencibilidad; `nextLevel()` conserva `ship.shield`.
 - Sin tests automatizados ni verificación headless: cualquier cambio de jugabilidad se prueba manualmente en el navegador.

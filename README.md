@@ -44,9 +44,12 @@ Luego visita `http://localhost:3000`.
 ## Características
 
 - 3 vidas iniciales (hasta 6 con bonus de vida extra) e invencibilidad temporal al reaparecer (parpadeo)
-- Asteroides se parten en fragmentos más pequeños al ser destruidos
-- Estrella fugaz periódica (roca amarilla con estela de píxeles): desaparece con el tiempo, se divide en dos más rápidas y suelta bonus de velocidad (doble ʌ cian) o vida extra (corazón pixel rojo)
+- Asteroides se parten en fragmentos más pequeños al ser destruidos y tienen un 10 % de probabilidad de soltar bonus de velocidad o triple disparo
+- Estrella fugaz periódica (roca amarilla con estela de píxeles): desaparece con el tiempo, se divide en dos más rápidas y la pequeña suelta siempre un bonus aleatorio (vida extra, velocidad, escudo o triple disparo)
 - Partículas de explosión al destruir asteroides y estrellas fugaces
 - 4 skins seleccionables para la nave (`Clásica`, `Interceptor`, `Fantasma` y `Halcón`) con la tecla `C`, guardadas en `localStorage`
-- Triple Disparo (nuevo bonus): aumenta la velocidad y la cadencia de disparo durante 5 segundos, permitiendo disparar tres balas en abanico. Aparece como un círculo decreciente dentro de la nave.
+- Escudo (anillo cian): protege contra un choque (destruye el asteroide o estrella y otorga sus puntos), se conserva entre niveles y deja 1 s de invencibilidad al romperse
+- Velocidad (doble ʌ cian): aumenta la propulsión, activa autodisparo rápido durante 5 s (recoger otro reinicia el tiempo) y acelera también el triple disparo
+- Triple Disparo (triángulo amarillo): dispara 3 balas en abanico durante 5 s (recoger otro reinicia el tiempo); se muestra como un círculo amarillo decreciente dentro de la nave
+- Todos los bonus son acumulables entre sí al mismo tiempo
 
