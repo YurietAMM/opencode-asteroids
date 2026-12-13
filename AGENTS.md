@@ -16,7 +16,8 @@
 - Los asteroides usan tamaños 1–3, indexados en `RADII`, `SPEEDS` y `POINTS` (el índice 0 no se usa). Al añadir un tamaño hay que actualizar los tres arrays; `split()` crea dos fragmentos del tamaño inferior.
 - El canvas mide 800×600 en `index.html`; `W` y `H` están duplicados en `game.js`. Si cambia el tamaño, actualizar ambos.
 - Textos de HUD y overlays en español (`NIVEL`, `PUNTAJE`); mantener el idioma.
-- Sistema de skins en `SHIP_SKINS` (4 variantes: `Clásica`, `Interceptor`, `Fantasma`, `Halcón`), dibujadas con `drawShipSkin()` tanto en `Ship.draw()` como en `drawLifeIcon()`. Se rotan con `KeyC` (`cycleSkin()`) y se persisten en `localStorage` bajo `asteroids_ship_skin` (`loadSkinIndex()` / `saveSkinIndex()`).
+- Sistema de skins en `SHIP_SKINS` (5 variantes: `Clásica`, `Interceptor`, `Fantasma`, `Halcón`, `Titán`), dibujadas con `drawShipSkin()` tanto en `Ship.draw()` como en `drawLifeIcon()`. Se rotan con `KeyC` (`cycleSkin()`) y se persisten en `localStorage` bajo `asteroids_ship_skin` (`loadSkinIndex()` / `saveSkinIndex()`).
+- Cada skin puede definir `scale` (multiplicador de tamaño y radio de colisión) y `scoreMultiplier` (multiplicador de puntos). `Titán` es verde oscuro, mide el doble y otorga el doble de puntos; los puntos se conceden siempre vía `awardPoints()`.
 
 ## Gotchas
 
