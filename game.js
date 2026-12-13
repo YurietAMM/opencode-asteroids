@@ -306,6 +306,27 @@ const SHIP_SKINS = [
       c.stroke();
     },
   },
+  {
+    name: 'Titán',
+    stroke: '#0b7a3b',
+    nose: 20,
+    flameX: -9,
+    scale: 2,
+    scoreMultiplier: 2,
+    drawHull(c) {
+      c.beginPath();
+      c.moveTo( 20,   0);
+      c.lineTo(  8,  -7);
+      c.lineTo( -6, -12);
+      c.lineTo(-13,  -6);
+      c.lineTo( -9,   0);
+      c.lineTo(-13,   6);
+      c.lineTo( -6,  12);
+      c.lineTo(  8,   7);
+      c.closePath();
+      c.stroke();
+    },
+  },
 ];
 
 function loadSkinIndex() {
@@ -347,6 +368,12 @@ function drawShipSkin(skin, { scale = 1, stroke = skin.stroke, lineWidth = 1.5, 
   ctx.restore();
 }
 
+const currentSkin      = () => SHIP_SKINS[skinIndex];
+const currentSkinScale = () => currentSkin().scale || 1;
+function awardPoints(base) {
+  score += Math.round(base * (currentSkin().scoreMultiplier || 1));
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 const SHIELD_RADIUS    = 24;   // radio del anillo del escudo
 const SHIELD_GRACE     = 1;    // s de invencibilidad al romperse el escudo
@@ -362,7 +389,7 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
+    this.radius = 12 * currentSkinScale();
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -408,7 +435,7 @@ class Ship {
     if (this.shootCooldown > 0 || this.dead) return [];
     // La cadencia rápida la da solo el bonus de velocidad (también para el triple)
     this.shootCooldown = this.speedBoost > 0 ? 0.05 : 0.2;
-    const nose = SHIP_SKINS[skinIndex].nose;
+    const nose = currentSkin().nose * currentSkinScale();
     const ox = this.x + Math.cos(this.angle) * nose;
     const oy = this.y + Math.sin(this.angle) * nose;
     if (this.tripleShot > 0) {
@@ -427,11 +454,12 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
-    const skin = SHIP_SKINS[skinIndex];
+    const skin = currentSkin();
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
     drawShipSkin(skin, {
+      scale: currentSkinScale(),
       stroke: this.speedBoost > 0 ? '#0ff' : skin.stroke,
       lineWidth: 1.5,
       thrusting: this.thrusting,
@@ -458,7 +486,7 @@ class Ship {
       ctx.shadowBlur  = 12;
       ctx.globalAlpha = 0.85;
       ctx.beginPath();
-      ctx.arc(0, 0, SHIELD_RADIUS, 0, Math.PI * 2);
+      ctx.arc(0, 0, SHIELD_RADIUS * currentSkinScale(), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -600,6 +628,7 @@ let skinIndex = loadSkinIndex();
 function cycleSkin() {
   skinIndex = (skinIndex + 1) % SHIP_SKINS.length;
   saveSkinIndex(skinIndex);
+  if (ship) ship.radius = 12 * currentSkinScale();
 }
 
 function spawnShootingStar() {
@@ -722,7 +751,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        awardPoints(POINTS[a.size]);
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         if (Math.random() < 0.1) {
@@ -741,7 +770,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += STAR_POINTS[s.tier];
+        awardPoints(STAR_POINTS[s.tier]);
         explode(s.x, s.y, 10);
         newStars.push(...s.split());
         if (s.tier === 1) {
@@ -771,17 +800,18 @@ function update(dt) {
   if (ship.invincible <= 0) {
     if (ship.shield) {
       // El escudo destruye el primer objeto que toca (con puntos) y se rompe
-      const a = asteroids.find(a => dist(ship, a) < SHIELD_RADIUS + a.radius * 0.82);
-      const s = a ? null : stars.find(s => dist(ship, s) < SHIELD_RADIUS + s.radius * 0.85);
+      const shieldRadius = SHIELD_RADIUS * currentSkinScale();
+      const a = asteroids.find(a => dist(ship, a) < shieldRadius + a.radius * 0.82);
+      const s = a ? null : stars.find(s => dist(ship, s) < shieldRadius + s.radius * 0.85);
       if (a) {
         a.dead = true;
-        score += POINTS[a.size];
+        awardPoints(POINTS[a.size]);
         explode(a.x, a.y, a.size * 5);
         asteroids = asteroids.filter(a => !a.dead);
         ship.breakShield();
       } else if (s) {
         s.dead = true;
-        score += STAR_POINTS[s.tier];
+        awardPoints(STAR_POINTS[s.tier]);
         explode(s.x, s.y, 10);
         stars = stars.filter(s => !s.dead);
         ship.breakShield();
@@ -810,11 +840,11 @@ function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 function drawLifeIcon(x, y) {
-  const skin = SHIP_SKINS[skinIndex];
+  const skin = currentSkin();
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  drawShipSkin(skin, { scale: 0.45, stroke: skin.stroke, lineWidth: 1.2 });
+  drawShipSkin(skin, { scale: 0.45 * currentSkinScale(), stroke: skin.stroke, lineWidth: 1.2 });
   ctx.restore();
 }
 
