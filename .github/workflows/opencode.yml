@@ -48,7 +48,7 @@ jobs:
       - name: Run OpenCode
         uses: anomalyco/opencode/github@latest
         env:
-          OPENCODE_API_KEY: ${{ steps.signin.outputs.token }}
+          OPENCODE_API_KEY: ${{ env.OPENCODE_API_KEY }}
         with:
             model: opencode/deepseek-v4.1-flash-free
             share: false
